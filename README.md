@@ -2,6 +2,8 @@
 
 A web app that finds every Blackmagic Design ATEM switcher on your network and lets you jump into any of them by IP and switch live from a browser. You can keep several switchers open at once in tabs.
 
+![Control panel](screenshot.png)
+
 Built on [`atem-connection`](https://github.com/Sofie-Automation/sofie-atem-connection), the open-source library that speaks the same UDP protocol (port 9910) as ATEM Software Control.
 
 ## Run it
