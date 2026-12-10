@@ -50,3 +50,25 @@ intensity from 0 to 1 based on how far past the threshold it went.
   arguably correct.
 
 Please slap responsibly. Your screen is not covered.
+
+## No Mac? Two other ways onto your iPhone
+
+### 1. Web version (instant)
+
+`docs/` holds a web version with the same detection, sounds, voice packs and
+stats. It's served by GitHub Pages:
+
+**https://officialrrated1231-code.github.io/atem/**
+
+On your iPhone, open it in **Safari**, tap **Start**, then **Allow** motion
+access. Turn off silent mode. For a full-screen app icon, tap
+*Share → Add to Home Screen*.
+
+### 2. Cloud-built .ipa (sideload)
+
+Every push that touches the app runs `.github/workflows/ios-build.yml` on a
+GitHub macOS runner, which compiles the Xcode project and uploads an
+**unsigned** `SlapPhone-unsigned.ipa` as a workflow artifact (Actions tab →
+latest run → Artifacts). Sign and install it from a Windows PC or Mac with a
+sideloading tool such as Sideloadly or AltStore using your Apple ID. With a free
+Apple ID the install expires after 7 days.

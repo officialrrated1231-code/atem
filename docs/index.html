@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SlapPhone">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>SlapPhone</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b0b0c; --card: rgba(255,255,255,.06); --muted: #9a9aa0; --hot: #ff3b30; --ok: #34c759; --accent: #ff9f0a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: #f5f5f7;
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  #flash { position: fixed; inset: 0; background: var(--hot); opacity: 0; pointer-events: none; transition: opacity .4s ease-out; }
+  main { position: relative; height: 100%; display: flex; flex-direction: column; gap: 18px;
+    padding: calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 16px); }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 32px; font-weight: 850; letter-spacing: -.02em; }
+  .icon-btn { background: var(--card); border: 0; color: inherit; width: 44px; height: 44px; border-radius: 22px; font-size: 20px; }
+  #stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  #face { font-size: 150px; line-height: 1; transition: transform .25s cubic-bezier(.3,1.6,.5,1); cursor: pointer; }
+  #line { font-size: 24px; font-weight: 750; min-height: 64px; padding: 0 8px; }
+  #combo { font: 700 17px ui-monospace, Menlo, monospace; color: var(--accent); min-height: 22px; }
+  .meter { position: relative; height: 14px; border-radius: 7px; background: var(--card); overflow: hidden; }
+  .meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ok); border-radius: 7px; }
+  .meter b { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.6); }
+  .stats { display: flex; background: var(--card); border-radius: 16px; padding: 12px 0; }
+  .stats div { flex: 1; text-align: center; border-left: 1px solid rgba(255,255,255,.1); }
+  .stats div:first-child { border-left: 0; }
+  .stats strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stats span { font-size: 12px; color: var(--muted); }
+  /* Start overlay */
+  #gate { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px; text-align: center; z-index: 5; }
+  #gate .big { font-size: 110px; }
+  #gate p { color: var(--muted); margin: 0; max-width: 320px; }
+  .primary { background: var(--hot); color: #fff; border: 0; border-radius: 16px; padding: 16px 40px; font-size: 20px; font-weight: 750; }
+  #err { color: var(--hot); }
+  /* Settings sheet */
+  #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: flex-end; z-index: 6; }
+  #sheet.open { display: flex; }
+  .panel { width: 100%; max-height: 88%; overflow: auto; background: #1c1c1e; border-radius: 20px 20px 0 0; padding: 18px 20px calc(env(safe-area-inset-bottom) + 20px); }
+  .panel h2 { margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; font-size: 22px; }
+  .panel h3 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+  .group { background: #2c2c2e; border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-top: 1px solid rgba(255,255,255,.07); }
+  .row:first-child { border-top: 0; }
+  .row small { color: var(--muted); }
+  input[type=range] { flex: 1; accent-color: var(--hot); }
+  input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--ok); }
+  .pack { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+  .pack[aria-checked=true]::after { content: "✓"; color: var(--accent); font-weight: 700; }
+  .link { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; }
+  .danger { color: var(--hot); }
+  #hapticSwitch { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+</style>
+</head>
+<body>
+<div id="flash"></div>
+
+<!-- iOS 18+ Safari plays a haptic tick when a native switch toggles; we use it as a vibration fallback. -->
+<input type="checkbox" switch id="hapticSwitch"><label id="hapticLabel" for="hapticSwitch" hidden></label>
+
+<div id="gate">
+  <div class="big">👋</div>
+  <h1>SlapPhone</h1>
+  <p>Slap your iPhone. It complains.<br>Turn off silent mode and turn up the volume.</p>
+  <button class="primary" id="start">Start</button>
+  <p id="err"></p>
+</div>
+
+<main>
+  <header>
+    <h1>SlapPhone</h1>
+    <button class="icon-btn" id="openSettings" aria-label="Settings">⚙︎</button>
+  </header>
+  <section id="stage">
+    <div id="face" role="button" aria-label="Face. Tap to test a slap.">🙂</div>
+    <div id="line">Go on. Slap me.</div>
+    <div id="combo"></div>
+  </section>
+  <div class="meter" aria-label="Impact meter"><i id="meterFill"></i><b></b></div>
+  <div class="stats">
+    <div><strong id="total">0</strong><span>slaps</span></div>
+    <div><strong id="best">0</strong><span>best combo</span></div>
+    <div><strong id="packEmoji">🤕</strong><span id="packName">Ouch</span></div>
+  </div>
+</main>
+
+<div id="sheet" role="dialog" aria-label="Settings">
+  <div class="panel">
+    <h2>Settings <button class="link" id="closeSettings">Done</button></h2>
+    <h3>Sensitivity</h3>
+    <div class="group">
+      <div class="row"><span>✋</span><input type="range" id="sens" min="0" max="1" step="0.01"><span>👆</span></div>
+      <div class="row"><small id="sensText"></small></div>
+    </div>
+    <h3>Voice</h3>
+    <div class="group" id="packs"></div>
+    <h3>Effects</h3>
+    <div class="group">
+      <label class="row">Slap sound <input type="checkbox" id="optSfx"></label>
+      <label class="row">Haptics <input type="checkbox" id="optHaptics"></label>
+      <div class="row"><button class="link" id="test">Test slap</button></div>
+    </div>
+    <h3>&nbsp;</h3>
+    <div class="group"><div class="row"><button class="link danger" id="reset">Reset stats</button></div></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ---------- Voice packs ----------
+const PACKS = [
+  { id: "ouch", name: "Ouch", emoji: "🤕", pitch: 1.1, rate: 1.05,
+    light: ["Ow!", "Ouch!", "Hey!", "Oof.", "Ah!", "Yikes!"],
+    hard: ["OW! That hurt!", "OUCH!", "What was that for?!", "Owwww!"],
+    combo: ["Stop it! Stop it!", "OW OW OW OW!", "Okay, I get it!", "Please, have mercy!"] },
+  { id: "sassy", name: "Sassy", emoji: "💅", pitch: 1.25, rate: 1.0,
+    light: ["Excuse me?", "Rude.", "Um, hello?", "Wow. Okay.", "Was that necessary?"],
+    hard: ["Do that again. I dare you.", "I'm telling Siri.", "Unbelievable.", "I'm calling my lawyer."],
+    combo: ["I am uninstalling YOU.", "This is harassment.", "One more and I'm deleting your photos."] },
+  { id: "drama", name: "Shakespeare", emoji: "🎭", pitch: 0.95, rate: 0.85,
+    light: ["Alas!", "Forsooth!", "Unhand me, knave!", "Fie upon thee!"],
+    hard: ["Et tu, Brute?", "I am slain!", "Thou villain!", "O, I am fortune's fool!"],
+    combo: ["A plague o' both your hands!", "The betrayal! The betrayal!", "Is this a slap I see before me?"] },
+  { id: "robot", name: "Robot", emoji: "🤖", pitch: 0.3, rate: 0.9,
+    light: ["Impact detected.", "Beep.", "Minor collision.", "Please refrain."],
+    hard: ["Structural integrity compromised.", "Warning. Warning.", "Pain subroutine activated."],
+    combo: ["Initiating revenge protocol.", "Error. Error. Error.", "Human hostility logged."] },
+  { id: "chipmunk", name: "Squeaky", emoji: "🐿️", pitch: 2.0, rate: 1.2,
+    light: ["Eep!", "Ow!", "Hey!", "Yip!"],
+    hard: ["OWIE!", "That was mean!", "Ouchie ouchie!"],
+    combo: ["I'm telling mom!", "Stop stop stop!", "Waaaah!"] },
+  { id: "sfx", name: "SFX only", emoji: "👋", pitch: 1, rate: 1, light: [], hard: [], combo: [] },
+];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+// ---------- Settings & stats (persisted) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("slap." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("slap." + k, JSON.stringify(v)); } catch {} },
+};
+const S = {
+  total: store.get("total", 0), best: store.get("best", 0), pack: store.get("pack", "ouch"),
+  sens: store.get("sens", 0.5), sfx: store.get("sfx", true), haptics: store.get("haptics", true),
+};
+const save = () => Object.entries(S).forEach(([k, v]) => store.set(k, v));
+const pack = () => PACKS.find((p) => p.id === S.pack) || PACKS[0];
+const threshold = () => 3.2 - S.sens * 2.7;   // jerk threshold in g: 3.2g … 0.5g
+
+// ---------- Audio: synthesized slap ----------
+let ctx, slapBuffers = [];
+function makeSlap(variant) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * 0.28), buf = ctx.createBuffer(1, n, sr), out = buf.getChannelData(0);
+  let seed = (0x9e3779b9 + variant * 2654435761) >>> 0, lp = 0, peak = 0;
+  const noise = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) / 16777216 * 2 - 1; };
+  const thumpHz = 95 + variant * 18, crackDecay = 55 + variant * 10;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, x = noise();
+    lp += 0.35 * (x - lp);
+    const crack = Math.exp(-t * crackDecay) * (0.55 * x + 0.45 * lp);
+    const snap = t < 0.004 ? x * 0.9 : 0;
+    const f = thumpHz * (1 + 1.5 * Math.exp(-t * 60));
+    const thump = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 22) * 0.8;
+    out[i] = crack + snap + thump; peak = Math.max(peak, Math.abs(out[i]));
+  }
+  for (let i = 0; i < n; i++) out[i] = out[i] / peak * 0.95;
+  return buf;
+}
+function playSlap(intensity) {
+  if (!ctx || !slapBuffers.length) return;
+  if (ctx.state !== "running") ctx.resume();
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = pick(slapBuffers);
+  src.playbackRate.value = 0.9 + Math.random() * 0.25;
+  g.gain.value = 0.35 + 0.65 * intensity;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+}
+
+// ---------- Speech ----------
+let voice = null;
+function chooseVoice() {
+  const vs = speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+  voice = vs.find((v) => /samantha/i.test(v.name)) || vs.find((v) => v.localService) || vs[0] || null;
+}
+if ("speechSynthesis" in window) { chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice; }
+function say(text, intensity) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();   // a new slap cuts the last complaint off mid-word
+  const u = new SpeechSynthesisUtterance(text), p = pack();
+  if (voice) u.voice = voice;
+  u.lang = "en-US";
+  u.pitch = Math.min(2, p.pitch + intensity * 0.25);
+  u.rate = Math.min(1.6, p.rate + intensity * 0.15);
+  u.volume = 0.7 + 0.3 * intensity;
+  speechSynthesis.speak(u);
+}
+
+// ---------- Haptics ----------
+function buzz(intensity) {
+  if (!S.haptics) return;
+  if (navigator.vibrate) { navigator.vibrate(30 + intensity * 60); return; }
+  try { $("hapticLabel").click(); } catch {}   // iOS Safari 18+ switch-toggle haptic
+}
+
+// ---------- Slap handling ----------
+let combo = 0, lastSlapAt = 0, recoverTimer = 0, lastIntensity = 0, hurt = false;
+function faceFor() {
+  if (!hurt) return "🙂";
+  if (combo >= 8) return "🤬";
+  if (combo >= 5) return "😡";
+  return lastIntensity < 0.25 ? "😣" : lastIntensity < 0.55 ? "😖" : lastIntensity < 0.85 ? "😫" : "😵";
+}
+function slap(intensity) {
+  const now = performance.now();
+  combo = now - lastSlapAt < 1500 ? combo + 1 : 1;
+  lastSlapAt = now; lastIntensity = intensity; hurt = true;
+  S.total++; S.best = Math.max(S.best, combo); save();
+
+  buzz(intensity);
+  if (S.sfx) playSlap(intensity);
+  const p = pack();
+  const line = combo >= 5 && p.combo.length ? pick(p.combo) : intensity > 0.55 && p.hard.length ? pick(p.hard) : p.light.length ? pick(p.light) : null;
+  if (line) say(line, intensity);
+  $("line").textContent = line || pick(["*SMACK*", "*THWACK*", "*SLAP*"]);
+
+  // Visuals: flash, shake, face.
+  const flash = $("flash"); flash.style.transition = "none"; flash.style.opacity = 0.25 + 0.35 * intensity;
+  requestAnimationFrame(() => { flash.style.transition = ""; flash.style.opacity = 0; });
+  const amp = 10 + 25 * intensity, main = document.querySelector("main");
+  main.animate([0, amp, -amp, amp * 0.6, -amp * 0.3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 260, easing: "ease-out" });
+  render();
+
+  clearTimeout(recoverTimer);
+  recoverTimer = setTimeout(() => { hurt = false; combo = 0; render(); }, 1600);
+}
+
+function render() {
+  const face = $("face");
+  face.textContent = faceFor();
+  face.style.transform = hurt ? `scale(${1 + 0.15 * lastIntensity}) rotate(${(Math.random() * 24 - 12).toFixed(1)}deg)` : "";
+  $("combo").textContent = combo >= 2 ? `${combo}× COMBO` : "";
+  $("total").textContent = S.total; $("best").textContent = S.best;
+  $("packEmoji").textContent = pack().emoji; $("packName").textContent = pack().name;
+}
+
+// ---------- Motion detection ----------
+// Trigger on *jerk* (change in acceleration between samples): slaps spike
+// instantly, while walking or waving the phone changes smoothly.
+let prev = null, lastTrigger = -Infinity, meterPeak = 0;
+const COOLDOWN = 350;
+function onMotion(e) {
+  const a = e.acceleration && e.acceleration.x !== null ? e.acceleration : e.accelerationIncludingGravity;
+  if (!a || a.x === null) return;
+  const cur = { x: a.x / 9.81, y: a.y / 9.81, z: a.z / 9.81 };
+  if (prev) {
+    const jerk = Math.hypot(cur.x - prev.x, cur.y - prev.y, cur.z - prev.z);
+    meterPeak = Math.max(jerk, meterPeak);
+    const th = threshold(), now = performance.now();
+    if (jerk >= th && now - lastTrigger >= COOLDOWN) {
+      lastTrigger = now;
+      slap(Math.min(1, Math.max(0, (jerk - th) / (th * 2.5))));
+    }
+  }
+  prev = cur;
+}
+function meterLoop() {
+  meterPeak *= 0.92;
+  const fill = Math.min(1, meterPeak / (threshold() * 2)), m = $("meterFill");
+  m.style.width = fill * 100 + "%";
+  m.style.background = fill >= 0.5 ? "var(--hot)" : "var(--ok)";
+  requestAnimationFrame(meterLoop);
+}
+
+// ---------- Keep screen awake ----------
+let wakeLock = null;
+async function keepAwake() {
+  try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && started) { keepAwake(); ctx && ctx.resume(); } });
+
+// ---------- Start (must be a user gesture on iOS) ----------
+let started = false;
+$("start").addEventListener("click", async () => {
+  $("err").textContent = "";
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      const res = await DeviceMotionEvent.requestPermission();
+      if (res !== "granted") throw new Error("Motion access was denied. Close the tab, reopen the page and tap Allow.");
+    }
+    if (navigator.audioSession) navigator.audioSession.type = "playback";   // Safari 16.4+: play even on silent
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.resume();
+    slapBuffers = [0, 1, 2, 3].map(makeSlap);
+    if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } // unlock speech
+    window.addEventListener("devicemotion", onMotion);
+    started = true;
+    keepAwake();
+    $("gate").style.display = "none";
+    if (!("DeviceMotionEvent" in window)) $("line").textContent = "No motion sensor here — tap the face to test.";
+  } catch (err) {
+    $("err").textContent = err.message || String(err);
+  }
+});
+
+// ---------- Settings UI ----------
+function buildSettings() {
+  $("sens").value = S.sens;
+  $("sensText").textContent = `Triggers at ${threshold().toFixed(1)} g of jolt`;
+  $("optSfx").checked = S.sfx; $("optHaptics").checked = S.haptics;
+  $("packs").innerHTML = "";
+  PACKS.forEach((p) => {
+    const row = document.createElement("div"); row.className = "row";
+    const b = document.createElement("button"); b.className = "pack"; b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", p.id === S.pack); b.style.display = "flex"; b.style.justifyContent = "space-between";
+    b.textContent = `${p.emoji}  ${p.name}`;
+    b.onclick = () => { S.pack = p.id; save(); buildSettings(); render(); if (p.light.length) say(pick(p.light), 0.4); };
+    row.appendChild(b); $("packs").appendChild(row);
+  });
+}
+$("sens").addEventListener("input", (e) => { S.sens = +e.target.value; save(); $("sensText").textContent = `Triggers at ${threshold().toFixed(1)} g of jolt`; });
+$("optSfx").addEventListener("change", (e) => { S.sfx = e.target.checked; save(); });
+$("optHaptics").addEventListener("change", (e) => { S.haptics = e.target.checked; save(); });
+$("openSettings").onclick = () => { buildSettings(); $("sheet").classList.add("open"); };
+$("closeSettings").onclick = () => $("sheet").classList.remove("open");
+$("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") $("sheet").classList.remove("open"); });
+$("test").onclick = () => slap(0.3 + Math.random() * 0.7);
+$("reset").onclick = () => { if (confirm("Reset slap stats?")) { S.total = 0; S.best = 0; save(); render(); } };
+$("face").onclick = () => slap(0.5);
+
+render();
+meterLoop();
+</script>
+</body>
+</html>
