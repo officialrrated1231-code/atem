@@ -13,6 +13,22 @@
       <h1>ATEM Multi-Switcher</h1>
     </header>
 
+    <details id="bridge" class="bridge">
+      <summary><span id="bridge-status" class="status"></span><span id="bridge-text">Bridge</span></summary>
+      <form id="bridge-form" class="row" autocomplete="off">
+        <input id="bridge-addr" aria-label="Bridge address" />
+        <button type="submit">Connect</button>
+      </form>
+      <div id="bridge-help" class="muted help">
+        <p>This page needs the bridge running on a computer on the same network as your switchers. On that computer:</p>
+        <pre>git clone https://github.com/officialrrated1231-code/atem
+cd atem
+npm install
+npm start</pre>
+        <p>Leave the address as <code>localhost:3000</code> when the bridge runs on this computer. To control from another device, open <code>http://&lt;bridge-ip&gt;:3000</code> there instead.</p>
+      </div>
+    </details>
+
     <form id="jump" class="jump" autocomplete="off">
       <label for="jump-ip">Jump to switcher by IP</label>
       <div class="row">

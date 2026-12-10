@@ -10,6 +10,13 @@ const { Switchers } = require('./switchers')
 const PORT = Number(process.env.PORT) || 3000
 const HOST = process.env.HOST || '0.0.0.0'
 // Optional comma-separated IPs to always list, e.g. ATEM_HOSTS=192.168.10.240,10.0.0.50
+// Web pages hosted elsewhere that may control this bridge (the GitHub Pages
+// copy of the UI). Pages served by the bridge itself are always allowed.
+// Any other website is refused, so it can't switch your shows from your browser.
+const ALLOWED_ORIGINS = new Set(
+  (process.env.ALLOWED_ORIGINS ?? 'https://officialrrated1231-code.github.io')
+    .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean)
+)
 const PRESET = (process.env.ATEM_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 const discovery = new Discovery()
@@ -23,7 +30,19 @@ app.get('/api/devices', (_req, res) => res.json(discovery.list()))
 app.get('/api/subnets', (_req, res) => res.json(localSubnets()))
 
 const server = http.createServer(app)
-const wss = new WebSocketServer({ server, path: '/ws' })
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  verifyClient: ({ origin, req }) => {
+    if (!origin) return true // non-browser clients
+    if (ALLOWED_ORIGINS.has('*') || ALLOWED_ORIGINS.has(origin)) return true
+    try {
+      if (new URL(origin).host === req.headers.host) return true // served by this bridge
+    } catch {}
+    console.warn(`[bridge] refused WebSocket from origin ${origin} (add it to ALLOWED_ORIGINS to allow)`)
+    return false
+  },
+})
 
 function broadcast(msg) {
   const data = JSON.stringify(msg)
@@ -78,6 +97,7 @@ wss.on('connection', (ws) => {
 discovery.startMdns()
 server.listen(PORT, HOST, () => {
   console.log(`ATEM Multi-Switcher running at http://localhost:${PORT}`)
+  console.log('Also accepting control from:', [...ALLOWED_ORIGINS].join(', ') || 'none')
   console.log('Local subnets:', localSubnets().map((s) => `${s.prefix}.0/24 (${s.ifname})`).join(', ') || 'none')
   discovery.scan()
 })

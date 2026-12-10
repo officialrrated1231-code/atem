@@ -17,10 +17,38 @@ const app = {
 }
 
 // ---------- WebSocket ----------
-let ws, seq = 0
+// The page is either served by the bridge itself (same host) or from a static
+// host such as GitHub Pages, in which case it talks to a bridge running on the
+// operator's computer, by default localhost:3000.
+const STATIC_HOST = /\.github\.io$/i.test(location.hostname) || location.protocol === 'file:'
+const DEFAULT_BRIDGE = STATIC_HOST ? 'localhost:3000' : location.host
+function bridgeAddr() {
+  const q = new URLSearchParams(location.search).get('bridge')
+  return (q || localStorage.getItem('atem.bridge') || DEFAULT_BRIDGE).replace(/^(wss?|https?):\/\//, '').replace(/\/.*$/, '')
+}
+function bridgeUrl() {
+  const addr = bridgeAddr()
+  const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:\d+)?$/i.test(addr)
+  // An https page may only open ws:// to localhost; otherwise it needs wss://.
+  const secure = location.protocol === 'https:' && !local
+  return `${secure ? 'wss' : 'ws'}://${addr}/ws`
+}
+
+let ws, seq = 0, retry = 0, retryTimer
 const pending = new Map()
+function setBridge(status) {
+  app.bridge = status
+  const el = $('#bridge-status')
+  el.className = 'status ' + (status === 'up' ? 'connected' : status === 'trying' ? 'connecting' : '')
+  $('#bridge-text').textContent = status === 'up' ? `Bridge ${bridgeAddr()}` : status === 'trying' ? `Connecting to bridge ${bridgeAddr()}…` : `Bridge ${bridgeAddr()} not reachable`
+  $('#bridge-help').hidden = status === 'up'
+  if (status === 'down') $('#bridge').open = true
+}
 function connectWs() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+  clearTimeout(retryTimer)
+  if (ws) { ws.onclose = null; ws.close() }
+  setBridge('trying')
+  try { ws = new WebSocket(bridgeUrl()) } catch (e) { setBridge('down'); toast(e); return }
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data)
     if (msg.type === 'devices') { app.devices = msg.devices; renderDevices() }
@@ -34,12 +62,20 @@ function connectWs() {
       if (p) msg.ok ? p.resolve() : p.reject(new Error(msg.error))
     }
   }
-  ws.onopen = () => app.open.forEach((ip) => send({ type: 'connect', ip }).catch(toast))
-  ws.onclose = () => { toast('Lost connection to server — retrying…'); setTimeout(connectWs, 1500) }
+  ws.onopen = () => {
+    retry = 0
+    setBridge('up')
+    app.open.forEach((ip) => send({ type: 'connect', ip }).catch(toast))
+  }
+  ws.onclose = () => {
+    setBridge('down')
+    app.devices = []; app.states = {}; renderAll()
+    retryTimer = setTimeout(connectWs, Math.min(1000 * 2 ** retry++, 10000))
+  }
 }
 function send(msg) {
   return new Promise((resolve, reject) => {
-    if (ws.readyState !== 1) return reject(new Error('Server not connected'))
+    if (!ws || ws.readyState !== 1) return reject(new Error('Bridge not connected'))
     const id = ++seq
     pending.set(id, { resolve, reject })
     ws.send(JSON.stringify({ ...msg, id }))
@@ -237,6 +273,17 @@ document.addEventListener('pointerup', () => {
   app.dragging = false
   setTimeout(renderPanel, 60)
 })
+
+$('#bridge-form').addEventListener('submit', (e) => {
+  e.preventDefault()
+  const v = $('#bridge-addr').value.trim()
+  if (v && v !== DEFAULT_BRIDGE) localStorage.setItem('atem.bridge', v)
+  else localStorage.removeItem('atem.bridge')
+  retry = 0
+  connectWs()
+})
+$('#bridge-addr').value = bridgeAddr()
+$('#bridge-addr').placeholder = DEFAULT_BRIDGE
 
 $('#jump').addEventListener('submit', (e) => { e.preventDefault(); openSwitcher($('#jump-ip').value); $('#jump-ip').select() })
 $('#scan').addEventListener('click', () => send({ type: 'scan' }).catch(toast))
