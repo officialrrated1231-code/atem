@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ATEM Multi-Switcher</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <header class="brand">
+      <span class="dot"></span>
+      <h1>ATEM Multi-Switcher</h1>
+    </header>
+
+    <form id="jump" class="jump" autocomplete="off">
+      <label for="jump-ip">Jump to switcher by IP</label>
+      <div class="row">
+        <input id="jump-ip" placeholder="192.168.10.240" inputmode="decimal" required />
+        <button type="submit" class="primary">Go</button>
+      </div>
+    </form>
+
+    <div class="section-head">
+      <h2>On this network</h2>
+      <button id="scan" title="Scan the local subnets for ATEMs">Scan</button>
+    </div>
+    <details class="extra">
+      <summary>Scan another subnet</summary>
+      <form id="scan-extra" class="row">
+        <input id="extra-prefix" placeholder="10.0.5" title="First three octets of a /24" />
+        <button type="submit">Scan</button>
+      </form>
+    </details>
+    <p id="scan-status" class="muted"></p>
+    <ul id="devices" class="devices"></ul>
+    <p class="hint muted">Found via Bonjour and a UDP sweep of port 9910. Not showing up? Type its IP above.</p>
+  </aside>
+
+  <main>
+    <nav id="tabs" class="tabs"></nav>
+    <section id="panel" class="panel">
+      <div class="empty">
+        <h2>No switcher selected</h2>
+        <p>Pick an ATEM from the list, or type an IP address to jump straight into it.</p>
+        <p class="muted keys">Shortcuts: <kbd>1</kbd>–<kbd>0</kbd> preview · <kbd>Shift</kbd>+number program · <kbd>Space</kbd> cut · <kbd>Enter</kbd> auto · <kbd>[</kbd> <kbd>]</kbd> switch tabs</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
